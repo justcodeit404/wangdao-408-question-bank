@@ -1973,7 +1973,7 @@ body.compact-view .question-row .row-tags .row-tag { display: none; }
 
 .stem-code-cols {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: fit-content(50%) minmax(0, 1fr);
   gap: 10px 16px;
   margin: 10px 0;
 }

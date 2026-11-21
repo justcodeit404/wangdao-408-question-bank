@@ -874,7 +874,7 @@ def main() -> None:
             },
         }
         STATE_PATH.write_text(
-            json.dumps(state, ensure_ascii=False, indent=1), encoding="utf-8"
+            json.dumps(dict(sorted(state.items())), ensure_ascii=False, indent=1), encoding="utf-8"
         )
 
     write_review_html(review_items, stats, key, course.name)
