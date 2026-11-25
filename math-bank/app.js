@@ -2177,8 +2177,15 @@ function renderChapters() {
 
     l1Btn.onclick = (e) => {
       e.stopPropagation();
-      const exp = l1Btn.classList.toggle('expanded');
-      l1Children.classList.toggle('show', exp);
+      // 已选中本章：只折叠/展开；否则选中整章并展开（筛选支持 l1 前缀匹配）
+      if (selectedChapter === l1Name) {
+        const exp = l1Btn.classList.toggle('expanded');
+        l1Children.classList.toggle('show', exp);
+        return;
+      }
+      selectChapter(l1Name, l1Btn);
+      l1Btn.classList.add('expanded');
+      l1Children.classList.add('show');
     };
 
     for (const [l2Name, l2Node] of l1Node.l2Map.entries()) {
