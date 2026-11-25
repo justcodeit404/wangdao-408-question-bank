@@ -3,15 +3,15 @@
 // 其它同源静态：Stale-While-Revalidate
 
 const CACHE_PREFIX = 'wd408-ui-';
-const CACHE_NAME = 'wd408-ui-v557';
+const CACHE_NAME = 'wd408-ui-v558';
 const APP_SHELL = [
   './',
   './index.html',
-  './styles.css?v=557',
-  './app.js?v=557',
-  './data.js?v=557',
-  './vendor/katex/katex.min.css?v=557',
-  './vendor/katex/katex.min.js?v=557',
+  './styles.css?v=558',
+  './app.js?v=558',
+  './data.js?v=558',
+  './vendor/katex/katex.min.css?v=558',
+  './vendor/katex/katex.min.js?v=558',
   './manifest.json'
 ];
 
