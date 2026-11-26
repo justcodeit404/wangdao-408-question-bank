@@ -3928,3 +3928,12 @@ OS 选择题池 649 题，seen 从零建。20 题里 1 道真缺陷。连对 0/3
 - **回归**：重建内 `pytest` **157 passed**；`answer_crop_state.json` 全库 diff 仅 X17 一条 rels 变化；本机 8123 静态服务实测 X17 答案卡只剩 1 张「17. A … 选项B、C和D均为I/O控制器」裁图，无截断。缓存戳 552→555（含两次 settle bump）。
 - **管线教训**：不要在 rebuild 之后单独再跑 `gen_answer_crops.py --write-expl` 验证指纹——它会重写 `data-*.json`，把 `auto_recrop_figs.py --manual-only` 补回的 `题目图片：crops/...png` 行冲掉（本次误伤 8 道 coa 解答题，其中 4 道有认证哈希，发布门禁直接拦下）。补跑一次 `auto_recrop_figs.py --manual-only` 后，四科 data 与云端逐题 diff 归零、只剩 X17。
 - **云端**：`push_data.ps1` 热更 **v555**，`check-published` 0 问题、新增漂移 0；`data-coa.json` HTTP 200，2 个裁图 hash-verified，平台 408 池 `coa updated 1 / failed 0`；公网 `__BANK_DATA_VER__=555`，云端 X17 已只有 1 张答案图。
+
+## 2026-11-26 · net IPv4 X45 题图 H1/H2 的 IP 标注被裁掉
+
+- **病征**：net「网络层 · IPv4 · 选择题」X45（p160，H1~H4 拓扑 ARP 题）题图下缘切在 H1/H2 的 IP 标注（192.168.3.2 / 192.168.3.3）中间，刷题页只能看到被截断的残字。
+- **根因**：`data/fig_manual_boxes.json` 的人工校准框 `net:160:X45 = [295, 910, 885, 1040]` 底边 1040 正好穿过 IP 标注文字（实测标注占 y 1025–1048，选项 A 文字从 y≈1068 开始）。
+- **修复**：框底边 1040 → 1058（左右上三边不动），`auto_recrop_figs.py --manual-only --only net:160:X45` 重裁，新图 508×158，H1/H2 标注完整、未带入选项文字；题干文字与书一致（H1/H2 网关 192.168.3.1 为原书原文，未动）。
+- **回归**：重建内 `pytest` 157 passed；前端 `bank-asset.test.ts` 4 passed；`BANK_IMAGE_VERSION` 20261106 → 20261126（helpers.ts + 测试同步）。
+- **云端**：`push_data.ps1` 热更 **v559**，`data-net.json` HTTP 200，1 个裁图 hash-verified（公网 HTTPS 复核本地/远端 sha256 一致），平台 408 池 `changed 0`（仅图变、题池无漂移）。
+- **平台**：`BANK_IMAGE_VERSION` 20261126 随 release `20261126T062018Z-ebe865fa3e91` 发布；公网 `/api/health`、`/api/ready` 通过，helpers chunk 已含新戳，`crops/net/page_160_X45.png?v=20261126` 200。（首次 deploy 的 E2E smoke 偶发登录超时，单测复跑 3 passed 后重跑通过。）
