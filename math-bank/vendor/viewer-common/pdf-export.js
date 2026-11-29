@@ -49,6 +49,9 @@ body.viewer-pdf-body {
 }
 .viewer-pdf-qhead-title { min-width: 0; overflow-wrap: anywhere; }
 .viewer-pdf-qhead-count { flex: none; white-space: nowrap; }
+.viewer-pdf-qhead h2 {
+  margin: 0; padding: 0; border: 0; font: inherit; font-weight: inherit; color: inherit;
+}
 .viewer-pdf-question { max-width: none; color: #111827; overflow-wrap: break-word; }
 .viewer-pdf-question::after { content: ''; display: block; clear: both; }
 .viewer-pdf-meta { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-bottom: 4mm; color: #4b5563; font-size: 9pt; }
@@ -179,10 +182,11 @@ body.viewer-pdf-body {
       '</div><main class="viewer-pdf-items" id="viewerPdfItems">' + (itemsHtml || '') + '</main></body></html>';
   }
 
+  // 题号用 h2：后端生成 tagged PDF 时，Chromium 靠它记下每题的真实起始页。
   function questionShell(title, html, index, total) {
     return '<section class="viewer-pdf-item">' +
       '<div class="viewer-pdf-qhead"><span class="viewer-pdf-qhead-title">' + escapeHtml(title) + '</span>' +
-      '<span class="viewer-pdf-qhead-count">第 ' + (index + 1) + ' / ' + total + ' 题</span></div>' +
+      '<h2 class="viewer-pdf-qhead-count">第 ' + (index + 1) + ' / ' + total + ' 题</h2></div>' +
       '<div class="viewer-pdf-question">' + String(html || '') + '</div></section>';
   }
 
@@ -498,6 +502,29 @@ body.viewer-pdf-body {
     return !!(global.location && global.location.pathname.indexOf('/banks/') === 0);
   }
 
+  var HOST_STATUS_ID = 'viewerPdfHostStatus';
+
+  /** 自动下载不弹窗，生成可能要几十秒；在当前页留一条状态，结束或失败就撤掉。 */
+  function setHostStatus(doc, text) {
+    if (!doc || typeof doc.getElementById !== 'function' || typeof doc.createElement !== 'function') return;
+    var el = doc.getElementById(HOST_STATUS_ID);
+    if (!text) {
+      if (el && typeof el.remove === 'function') el.remove();
+      else if (el && el.parentNode && typeof el.parentNode.removeChild === 'function') el.parentNode.removeChild(el);
+      return;
+    }
+    if (!el) {
+      el = doc.createElement('div');
+      el.id = HOST_STATUS_ID;
+      el.setAttribute('role', 'status');
+      el.style.cssText = 'position:fixed;z-index:2147483646;right:16px;bottom:16px;max-width:min(320px,calc(100vw - 32px));' +
+        'padding:10px 14px;border-radius:8px;background:#111827;color:#fff;pointer-events:none;' +
+        'font:14px/1.5 "Microsoft YaHei","PingFang SC",sans-serif;box-shadow:0 8px 24px rgb(0 0 0 / 28%);';
+      if (doc.body && typeof doc.body.appendChild === 'function') doc.body.appendChild(el);
+    }
+    el.textContent = text;
+  }
+
   /**
    * 自动下载路径不在本地排版：直接把题目 HTML 拼进打印壳交给后端，
    * 等字体题图、DOM 调整、量页和书签都由后端在同一次 Chromium 渲染里完成。
@@ -632,11 +659,14 @@ body.viewer-pdf-body {
 
     var autoError = null;
     if (options.autoDownload !== false && canAutoDownload()) {
+      setHostStatus(global.document, '正在生成 ' + questions.length + ' 道题的 PDF…');
       try {
         await downloadWorkbookPdf(buildWorkbookHtml(options, questions, title), title, global.document, null);
         return true;
       } catch (error) {
         autoError = error;
+      } finally {
+        setHostStatus(global.document, '');
       }
     }
 
