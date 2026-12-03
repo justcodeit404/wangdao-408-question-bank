@@ -1224,7 +1224,7 @@ function refreshDueBadge() {
   btn.title = n > 0 ? `今日复习：${n} 道题到期` : '今日复习：暂无到期题';
 }
 
-// 每日十题：当天第一次从已掌握选择题里抽 10 道，之后沿用同一批。
+// 每日十题：每点一次从已掌握选择题里抽 10 道，一天可抽多次，优先出今天没抽过的题。
 const DAILY_KEY = 'wd408_daily_choice_v1';
 const DAILY_COUNT = 10;
 let dailyStarting = false;
@@ -1272,22 +1272,20 @@ function refreshDailyBadge() {
   const rec = loadDailyRecord();
   const today = _COV && _COV.localDateKey ? _COV.localDateKey(new Date()) : '';
   const fresh = rec && rec.date === today && Array.isArray(rec.keys) && rec.keys.length;
-  if (!fresh) {
+  const drawnCount = !fresh ? 0
+    : (Array.isArray(rec.drawn) && rec.drawn.length ? rec.drawn.length : rec.keys.length);
+  if (!fresh || rec.finished) {
     badge.hidden = true;
-    btn.title = '从四科已掌握的选择题里抽 10 道，当天不变';
-    return;
-  }
-  badge.hidden = false;
-  if (rec.finished) {
-    badge.textContent = '完';
-    badge.classList.add('zero');
-    btn.title = '今日十题已完成，再点可重练同一批';
+    btn.title = drawnCount
+      ? '今日已抽 ' + drawnCount + ' 道，再点抽新一批（已掌握）'
+      : '从四科已掌握的选择题里抽 10 道，一天可抽多次';
     return;
   }
   const left = Math.max(1, rec.keys.length - (rec.index | 0));
+  badge.hidden = false;
   badge.textContent = String(left);
   badge.classList.remove('zero');
-  btn.title = '今日十题：还剩 ' + left + ' 道（已掌握）';
+  btn.title = '今日已抽 ' + drawnCount + ' 道 · 这批还剩 ' + left + ' 道';
 }
 
 async function loadAllChoiceQuestions() {
@@ -1314,7 +1312,7 @@ async function startDailyPractice() {
       const sb = document.getElementById('sidebar');
       if (sb) sb.classList.remove('open');
     }
-    if (!_COV || typeof _COV.resolveDailyPick !== 'function') {
+    if (!_COV || typeof _COV.drawDailyBatch !== 'function') {
       alert('每日十题组件未加载，请刷新页面');
       return;
     }
@@ -1324,13 +1322,7 @@ async function startDailyPractice() {
     }
     const today = _COV.localDateKey(new Date());
     const rec = loadDailyRecord();
-    let redo = false;
-    if (rec && rec.date === today && rec.finished && Array.isArray(rec.keys) && rec.keys.length) {
-      const ok = confirm('今天的 10 道已经做完。\n\n确定 = 再练一遍同一批\n取消 = 返回');
-      if (!ok) return;
-      redo = true;
-    }
-    flashToast('正在抽取今日十题…');
+    flashToast('正在抽题…');
     let pool;
     try {
       pool = await loadAllChoiceQuestions();
@@ -1341,33 +1333,46 @@ async function startDailyPractice() {
     }
     const alive = pool.map(dailyQuestionKey);
     const mastered = pool.filter(q => getMastery(q) === 'mastered').map(dailyQuestionKey);
-    const resolved = _COV.resolveDailyPick(rec, today, alive, mastered, DAILY_COUNT);
-    if (!resolved.keys.length) {
-      alert('还没有标记为「已掌握」的选择题。做题后点「已掌握」，就可以每天抽 10 道复习。');
-      return;
-    }
     const byKey = new Map();
     pool.forEach(q => {
       const k = dailyQuestionKey(q);
       if (!byKey.has(k)) byKey.set(k, q);
     });
-    const queue = resolved.keys.map(k => byKey.get(k)).filter(Boolean);
-    if (!queue.length) {
-      alert('今日题目已不在题库里，请刷新后再试');
-      return;
-    }
-    const prevIndex = (!redo && rec && rec.date === today) ? (rec.index | 0) : 0;
-    const index = Math.min(Math.max(0, prevIndex), queue.length - 1);
-    saveDailyRecord({
-      date: today,
-      keys: queue.map(dailyQuestionKey),
-      index: index,
-      finished: false,
-    });
-    if (resolved.short && !resolved.reused) {
-      flashToast('已掌握只有 ' + queue.length + ' 道，今日就练这 ' + queue.length + ' 道');
-    } else if (!resolved.reused) {
-      flashToast('已从已掌握的题里抽出今日 ' + queue.length + ' 道');
+    // 上一批没做完就接着做：关掉弹窗再点按钮不会换题
+    const resumeKeys = rec && rec.date === today && !rec.finished && Array.isArray(rec.keys) ? rec.keys : [];
+    const resumeQueue = resumeKeys.map(k => byKey.get(k)).filter(Boolean);
+    let queue;
+    let index = 0;
+    if (resumeQueue.length && (rec.index | 0) < resumeQueue.length) {
+      queue = resumeQueue;
+      index = Math.min(Math.max(0, rec.index | 0), queue.length - 1);
+      flashToast('接着上一批继续 · 还剩 ' + (queue.length - index) + ' 道');
+    } else {
+      const resolved = _COV.drawDailyBatch(rec, today, alive, mastered, DAILY_COUNT);
+      if (!resolved.keys.length) {
+        alert('还没有标记为「已掌握」的选择题。做题后点「已掌握」，就可以随时抽 10 道复习。');
+        return;
+      }
+      queue = resolved.keys.map(k => byKey.get(k)).filter(Boolean);
+      if (!queue.length) {
+        alert('抽到的题已不在题库里，请刷新后再试');
+        return;
+      }
+      saveDailyRecord({
+        date: today,
+        keys: queue.map(dailyQuestionKey),
+        drawn: resolved.drawn,
+        index: 0,
+        finished: false,
+      });
+      const drawnToday = resolved.drawn.length;
+      if (resolved.recycled) {
+        flashToast('今天没抽过的题不够了，这批补了旧题 · 今日已抽 ' + drawnToday + ' 道');
+      } else if (resolved.short) {
+        flashToast('已掌握只有 ' + queue.length + ' 道，这批就练这 ' + queue.length + ' 道');
+      } else {
+        flashToast('已抽出 ' + queue.length + ' 道 · 今日累计 ' + drawnToday + ' 道');
+      }
     }
     practiceSession = 'daily';
     practiceMode = 'daily';
@@ -5077,7 +5082,7 @@ function finishPractice() {
         ${skipped ? ` · 跳过 ${skipped} 题` : ''}
         （按已作答题计算）
       </p>
-      ${session === 'daily' ? '<p style="color:var(--text-tertiary);font-size:0.85rem;margin:-8px 0 16px">这批题今天固定，明天会从已掌握里重新抽。</p>' : ''}
+      ${session === 'daily' ? '<p style="color:var(--text-tertiary);font-size:0.85rem;margin:-8px 0 16px">做完可以再抽一批，优先出今天没抽过的题。</p>' : ''}
       <div class="summary-actions">
         <button class="btn btn-primary" onclick="restartPractice()">重新练习</button>
         <button class="btn btn-secondary" onclick="closePractice()">退出</button>
@@ -6235,7 +6240,7 @@ init();
 // PWA：注册 Service Worker（换 CACHE 版本后主动 update，避免旧 CSS 一直 stale）
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js?v=559').then((reg) => {
+    navigator.serviceWorker.register('./sw.js?v=562').then((reg) => {
       reg.update().catch(() => {});
       console.log('[SW] registered, scope:', reg.scope);
     }).catch((err) => {

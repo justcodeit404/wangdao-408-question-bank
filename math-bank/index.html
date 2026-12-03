@@ -19,23 +19,23 @@
 <title>考研题库 · 408</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0e100f">
-<link rel="stylesheet" href="vendor/katex/katex.min.css?v=559">
-<script defer src="vendor/katex/katex.min.js?v=559"></script>
+<link rel="stylesheet" href="vendor/katex/katex.min.css?v=562">
+<script defer src="vendor/katex/katex.min.js?v=562"></script>
 <!-- 不用 Google Fonts：国内常被墙/超时，阻塞首屏导致白屏 -->
-<link rel="stylesheet" href="styles.css?v=559">
-<script>window.__BANK_DATA_VER__='559';</script>
+<link rel="stylesheet" href="styles.css?v=562">
+<script>window.__BANK_DATA_VER__='562';</script>
 <script>
 (function () {
   var base = (location.pathname || '').indexOf('/banks/') === 0
     ? '/banks/common/'
     : 'vendor/viewer-common/';
   document.write('<script src="' + base + 'storage.js"><\/script>');
-  document.write('<script src="' + base + 'platform-sync.js?v=559"><\/script>');
-      document.write('<link rel="stylesheet" href="' + base + 'scratch-pad.css?v=559">');
-      document.write('<script src="' + base + 'scratch-ink.js?v=559"><\/script>');
-      document.write('<script src="' + base + 'scratch-pad.js?v=559"><\/script>');
-  document.write('<script src="' + base + 'question-notes.js?v=559"><\/script>');
-  document.write('<script src="' + base + 'pdf-export.js?v=559"><\/script>');
+  document.write('<script src="' + base + 'platform-sync.js?v=562"><\/script>');
+      document.write('<link rel="stylesheet" href="' + base + 'scratch-pad.css?v=562">');
+      document.write('<script src="' + base + 'scratch-ink.js?v=562"><\/script>');
+      document.write('<script src="' + base + 'scratch-pad.js?v=562"><\/script>');
+  document.write('<script src="' + base + 'question-notes.js?v=562"><\/script>');
+  document.write('<script src="' + base + 'pdf-export.js?v=562"><\/script>');
 })();
 </script>
 </head>
@@ -70,7 +70,7 @@
       <span>今日复习</span>
       <span class="review-badge" id="dueBadge" hidden>0</span>
     </button>
-    <button class="sidebar-review-btn" id="btnDailyTen" title="从四科已掌握的选择题里抽 10 道，当天不变">
+    <button class="sidebar-review-btn" id="btnDailyTen" title="从四科已掌握的选择题里抽 10 道，一天可抽多次">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/></svg>
       <span>每日十题</span>
       <span class="review-badge" id="dailyBadge" hidden>0</span>
@@ -364,7 +364,7 @@
       </table>
       <h4>学习模式</h4>
       <p>收藏与掌握度可同时存在。标记掌握度会进入间隔重复队列（1 / 3 / 7 / 14 / 30 天）。导出与备份均为完整数据包，可互相导入。</p>
-      <p>侧栏「每日十题」从四科已掌握的选择题里抽 10 道，当天固定，第二天重新抽。不足 10 道就全部抽。</p>
+      <p>侧栏「每日十题」每点一次从四科已掌握的选择题里抽 10 道，一天可抽多次：上一批没做完会接着上次的位置，做完再点就是新的一批；同一天优先出没抽过的题，全部抽完一轮后才复用。不足 10 道就全部抽。</p>
       <h4>图片</h4>
       <p>题干含「如下图」等配图时会<strong>直接显示在题干下方</strong>；点击图片可<strong>滚轮缩放</strong>，按住拖动可平移。</p>
       <h4>数据</h4>
@@ -430,9 +430,9 @@
   </div>
 </div>
 
-<script defer src="data.js?v=559"></script>
-<script defer src="choice-only.js?v=559"></script>
-<script defer src="app.js?v=559"></script>
+<script defer src="data.js?v=562"></script>
+<script defer src="choice-only.js?v=562"></script>
+<script defer src="app.js?v=562"></script>
 <div id="platformSyncBar" class="platform-sync-bar" hidden aria-hidden="true">
   <div class="platform-sync-bar-text" id="platformSyncBarText"></div>
   <button type="button" class="btn btn-primary" id="platformSyncBarBtn" hidden>重试同步</button>

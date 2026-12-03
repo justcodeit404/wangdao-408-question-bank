@@ -415,47 +415,48 @@
   }
 
   /**
-   * 当天第一次抽定后沿用，即使后来改了掌握度也不换题。
-   * 抽中的题从题库消失时，用同一天种子从当前已掌握里补，刷新不换补位。
-   * saved 题还在 aliveKeys 里就保留；没抽过则从 masteredKeys ∩ alive 里抽。
+   * 单次抽 count 道：优先抽今日还没抽过的，抽完一轮后从已抽过的里补齐。
+   * saved.drawn 记今日累计抽过的 key，同批不重复；省略 seed 时每次调用都换一批。
+   * 返回 { keys, short, recycled, drawn }，drawn 为含本批的今日累计。
    */
-  function resolveDailyPick(saved, dateKey, aliveKeys, masteredKeys, count) {
+  function drawDailyBatch(saved, dateKey, aliveKeys, masteredKeys, count, seed) {
     var today = String(dateKey || '');
     var want = count == null ? 10 : (count | 0);
-    if (want < 1) return { keys: [], reused: false, short: true };
+    if (want < 1) return { keys: [], short: true, recycled: false, drawn: [] };
     var alive = Object.create(null);
     uniqueSortedKeys(aliveKeys).forEach(function (k) { alive[k] = true; });
-    var mastered = uniqueSortedKeys(masteredKeys).filter(function (k) { return alive[k]; });
-    var hasSaved = saved && saved.date === today && Array.isArray(saved.keys) && saved.keys.length > 0;
-    if (hasSaved) {
-      var kept = [];
+    var pool = uniqueSortedKeys(masteredKeys).filter(function (k) { return alive[k]; });
+    var drawn = [];
+    if (saved && saved.date === today) {
+      drawn = uniqueSortedKeys(saved.drawn);
+      if (!drawn.length) drawn = uniqueSortedKeys(saved.keys); // 旧版只存了当天那批
+    }
+    var drawnSet = Object.create(null);
+    drawn.forEach(function (k) { drawnSet[k] = true; });
+    var seedKey = seed == null
+      ? today + '#' + Date.now() + '#' + Math.random()
+      : String(seed);
+    var keys = pickDailyKeys(pool.filter(function (k) { return !drawnSet[k]; }), seedKey, want);
+    var recycled = false;
+    if (keys.length < want) {
       var seen = Object.create(null);
-      var missing = 0;
-      saved.keys.forEach(function (k) {
-        var s = String(k || '');
-        if (!s || seen[s]) return;
-        if (!alive[s]) {
-          missing++;
-          return;
-        }
-        seen[s] = true;
-        kept.push(s);
-      });
-      if (kept.length) {
-        if (missing > 0 && kept.length < want) {
-          var rest = mastered.filter(function (k) { return !seen[k]; });
-          var extra = pickDailyKeys(rest, today + '#fill', Math.min(missing, want - kept.length));
-          extra.forEach(function (s) {
-            if (seen[s] || kept.length >= want) return;
-            seen[s] = true;
-            kept.push(s);
-          });
-        }
-        return { keys: kept.slice(0, want), reused: true, short: kept.length < want };
+      keys.forEach(function (k) { seen[k] = true; });
+      var again = pickDailyKeys(
+        pool.filter(function (k) { return !seen[k]; }),
+        seedKey + '#again',
+        want - keys.length
+      );
+      if (again.length) {
+        recycled = true;
+        keys = keys.concat(again);
       }
     }
-    var fresh = pickDailyKeys(mastered, today, want);
-    return { keys: fresh, reused: false, short: fresh.length < want };
+    return {
+      keys: keys,
+      short: keys.length < want,
+      recycled: recycled,
+      drawn: uniqueSortedKeys(drawn.concat(keys))
+    };
   }
 
   return {
@@ -470,7 +471,7 @@
     buildTypeStatItems: buildTypeStatItems,
     typeStatLabels: typeStatLabels,
     pickDailyKeys: pickDailyKeys,
-    resolveDailyPick: resolveDailyPick,
+    drawDailyBatch: drawDailyBatch,
     localDateKey: localDateKey,
     sanitizeSelectedChapter: sanitizeSelectedChapter,
     sanitizeTypeFilter: sanitizeTypeFilter,

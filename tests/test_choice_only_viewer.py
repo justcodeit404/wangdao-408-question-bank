@@ -678,43 +678,52 @@ def test_pick_daily_keys_is_stable_and_capped():
     assert out["date"] == "2026-08-14"
 
 
-def test_resolve_daily_pick_freezes_the_day():
-    """当天抽定后不因掌握度变化换题；题从库里消失才补位。"""
+def test_draw_daily_batch_allows_multiple_draws_per_day():
+    """每点一次换一批：同一天优先出没抽过的，抽完一轮才复用，同批不重复。"""
     out = _node_eval(
         """
-        const alive = ['a','b','c','d','e','f','g','h','i','j','k','l'];
-        const first = api.resolveDailyPick(null, '2026-08-14', alive, alive, 10);
-        const saved = { date: '2026-08-14', keys: first.keys };
-        const later = api.resolveDailyPick(saved, '2026-08-14', alive, ['a'], 10);
-        const grew = api.resolveDailyPick(
-          { date: '2026-08-14', keys: ['a', 'b', 'c'] },
-          '2026-08-14',
-          alive,
-          alive,
-          10
-        );
-        const nextDay = api.resolveDailyPick(saved, '2026-08-15', alive, alive, 10);
-        const vanished = first.keys[0];
-        const alive2 = alive.filter(k => k !== vanished);
-        const mastered2 = alive2.slice();
-        const filled = api.resolveDailyPick(saved, '2026-08-14', alive2, mastered2, 10);
-        const filledAgain = api.resolveDailyPick(saved, '2026-08-14', alive2, mastered2, 10);
-        const none = api.resolveDailyPick(null, '2026-08-14', alive, [], 10);
-        return { first, later, grew, nextDay, filled, filledAgain, vanished, none };
+        const alive = Array.from({length: 30}, (_, i) => 'k' + String(i).padStart(2, '0'));
+        const d1 = api.drawDailyBatch(null, '2026-08-14', alive, alive, 10, 'seed-1');
+        const d2 = api.drawDailyBatch({date: '2026-08-14', drawn: d1.drawn}, '2026-08-14', alive, alive, 10, 'seed-2');
+        const d3 = api.drawDailyBatch({date: '2026-08-14', drawn: d2.drawn}, '2026-08-14', alive, alive, 10, 'seed-3');
+        const d4 = api.drawDailyBatch({date: '2026-08-14', drawn: d3.drawn}, '2026-08-14', alive, alive, 10, 'seed-4');
+        const nextDay = api.drawDailyBatch({date: '2026-08-14', drawn: d3.drawn}, '2026-08-15', alive, alive, 10, 'seed-5');
+        const legacy = api.drawDailyBatch({date: '2026-08-14', keys: ['k00', 'k01']}, '2026-08-14', alive, alive, 10, 'seed-6');
+        const partial = api.drawDailyBatch(null, '2026-08-14', alive, alive.slice(0, 3), 10, 'seed-7');
+        const short = api.drawDailyBatch(null, '2026-08-14', alive, alive.slice(0, 4), 10, 'seed-8');
+        const none = api.drawDailyBatch(null, '2026-08-14', alive, [], 10, 'seed-9');
+        const sameA = api.drawDailyBatch(null, '2026-08-14', alive, alive, 10, 'fixed');
+        const sameB = api.drawDailyBatch(null, '2026-08-14', alive.slice().reverse(), alive, 10, 'fixed');
+        const notAlive = api.drawDailyBatch(null, '2026-08-14', ['k07'], alive, 10, 'seed-10');
+        return {d1, d2, d3, d4, nextDay, legacy, partial, short, none, sameA, sameB, notAlive};
         """
     )
-    assert len(out["first"]["keys"]) == 10
-    assert out["first"]["reused"] is False
-    assert out["later"]["reused"] is True
-    assert out["later"]["keys"] == out["first"]["keys"]
-    assert out["grew"]["keys"] == ["a", "b", "c"]
-    assert out["grew"]["reused"] is True
-    assert out["nextDay"]["reused"] is False
-    assert len(out["nextDay"]["keys"]) == 10
-    assert out["vanished"] not in out["filled"]["keys"]
-    assert len(out["filled"]["keys"]) == 10
-    assert out["filled"] == out["filledAgain"]
+    for key in ("d1", "d2", "d3"):
+        assert len(out[key]["keys"]) == 10
+        assert len(set(out[key]["keys"])) == 10
+        assert out[key]["short"] is False
+        assert out[key]["recycled"] is False
+    assert set(out["d1"]["keys"]).isdisjoint(out["d2"]["keys"])
+    assert set(out["d1"]["keys"]).isdisjoint(out["d3"]["keys"])
+    assert set(out["d2"]["keys"]).isdisjoint(out["d3"]["keys"])
+    assert len(out["d3"]["drawn"]) == 30
+    assert set(out["d3"]["drawn"]) == {f"k{i:02d}" for i in range(30)}
+    assert out["d4"]["recycled"] is True
+    assert len(out["d4"]["keys"]) == 10
+    assert len(set(out["d4"]["keys"])) == 10
+    assert out["nextDay"]["recycled"] is False
+    assert len(out["nextDay"]["drawn"]) == 10
+    assert len(out["legacy"]["keys"]) == 10
+    assert {"k00", "k01"}.isdisjoint(out["legacy"]["keys"])
+    assert len(out["legacy"]["drawn"]) == 12
+    assert set(out["partial"]["keys"]) == {"k00", "k01", "k02"}
+    assert out["partial"]["short"] is True
+    assert len(out["short"]["keys"]) == 4
+    assert out["short"]["short"] is True
     assert out["none"]["keys"] == []
+    assert out["sameA"] == out["sameB"]
+    assert out["notAlive"]["keys"] == ["k07"]
+    assert out["notAlive"]["short"] is True
 
 
 def test_daily_ten_is_wired_into_choice_shell():
@@ -724,7 +733,15 @@ def test_daily_ten_is_wired_into_choice_shell():
     assert 'data-mode="daily"' in html
     assert "每日十题" in html
     assert "wd408_daily_choice_v1" in app
-    assert "resolveDailyPick" in app
+    assert "drawDailyBatch" in app
+    assert "resolveDailyPick" not in app
+    assert "drawn: resolved.drawn" in app
+    # 没做完的一批点按钮回到原位，不换题
+    assert "接着上一批继续" in app
+    assert "resumeQueue" in app
     assert "filterCourseDataToChoices" in app
     assert "rawLoadCourseData" in app
     assert "startDailyPractice" in app
+    # 单次抽取：不再拦「今天已做完」，也不再承诺当天不变
+    assert "再练一遍同一批" not in app
+    assert "当天固定" not in html
