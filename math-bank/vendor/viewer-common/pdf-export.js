@@ -58,6 +58,18 @@ body.viewer-pdf-body {
 .viewer-pdf-options { margin-top: 4mm; }
 .viewer-pdf-option { display: flex; align-items: flex-start; gap: 6px; margin: 2mm 0; break-inside: avoid; page-break-inside: avoid; }
 .viewer-pdf-option strong { flex: none; }
+/* 屏幕卡片样式（大行距、内边距、边框、底色）不进打印：压回紧凑正文流，避免普通选择题溢成两页 */
+.viewer-pdf-question .q-chapter { margin-bottom: 1mm; }
+.viewer-pdf-question .q-id { margin-bottom: 2mm; font-size: 10pt; }
+.viewer-pdf-question .q-text {
+  margin: 0 0 3mm; padding: 0; border: 0; background: transparent;
+  font-size: inherit; line-height: 1.6;
+}
+.viewer-pdf-question .q-options { margin: 0; }
+.viewer-pdf-question .option-item {
+  margin: 1.2mm 0; padding: 0.5mm 0; border: 0; border-radius: 0; background: transparent;
+  font-size: inherit;
+}
 .viewer-pdf-question img { max-width: 92mm !important; max-height: 58mm !important; height: auto; object-fit: contain; }
 /* 题图改为右侧浮动小图：正文绕排，不再独占整行版面 */
 .viewer-pdf-question .q-image,
